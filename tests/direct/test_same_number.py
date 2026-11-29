@@ -346,7 +346,7 @@ def test_too_many_metrics_are_refused(direct_vm, direct_deploy):
     gate = _run(direct_deploy)
     codes = []
     for index in range(9):
-        codes.append("m" + str(index))
+        codes.append("met" + str(index))
     with direct_vm.expect_revert("TOO_MANY_METRICS"):
         gate.check("x6", ",".join(codes), CLEAN)
 
@@ -364,6 +364,38 @@ def test_a_document_with_no_words_is_refused(direct_vm, direct_deploy):
     gate = _run(direct_deploy)
     with direct_vm.expect_revert("NO_UNITS"):
         gate.check("x8", "arr", "." * 24)
+
+
+# ------------------------------------------------------------------- the labels
+def test_a_metric_carries_a_plain_words_label(direct_vm, direct_deploy):
+    """A bare code is not something a document can be expected to contain."""
+    gate = _run(direct_deploy)
+    direct_vm.mock_llm(PROMPT, _figures(_f("arr", 3)))
+
+    verdict = gate.check("l1", "arr:annual recurring revenue,churn:customer churn", CLEAN)
+    assert verdict == "INCOMPLETE"
+    assert gate.figures_of("l1", "arr") == "s3:1200"
+    assert gate.missing_of("l1") == "churn"
+
+
+def test_a_metric_without_a_label_uses_its_code(direct_vm, direct_deploy):
+    gate = _run(direct_deploy)
+    direct_vm.mock_llm(PROMPT, _figures(_f("headcount", 2)))
+
+    assert gate.check("l3", "headcount,churn", CLEAN) == "INCOMPLETE"
+    assert gate.stated_of("l3") == "headcount"
+
+
+def test_a_bad_label_is_refused(direct_vm, direct_deploy):
+    gate = _run(direct_deploy)
+    with direct_vm.expect_revert("BAD_LABEL"):
+        gate.check("l4", "arr:a,b", CLEAN)
+
+
+def test_a_label_too_short_is_refused(direct_vm, direct_deploy):
+    gate = _run(direct_deploy)
+    with direct_vm.expect_revert("BAD_LABEL"):
+        gate.check("l5", "arr:x", CLEAN)
 
 
 # ----------------------------------------------------------------------- views
